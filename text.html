@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Shadow Tap Game</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: Arial, sans-serif; text-align: center; background: #f0f0f0; }
+    canvas { background: white; display: block; margin: 20px auto; border: 2px solid #333; }
+    #scoreboard { margin-top: 10px; font-size: 20px; }
+  </style>
+</head>
+<body>
+  <h1>Shadow Tap</h1>
+  <canvas id="gameCanvas" width="400" height="600"></canvas>
+  <div id="scoreboard">Score: 0 | Lives: 3</div>
+
+  <script>
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+    const shapes = ["circle", "square", "triangle"];
+    let score = 0, lives = 3;
+
+    class FallingObject {
+      constructor(shape) {
+        this.shape = shape;
+        this.x = Math.random() * 300 + 50;
+        this.y = 0;
+        this.speed = 2 + Math.random() * 2;
+      }
+      draw() {
+        ctx.fillStyle = "black";
+        drawShape(this.shape, this.x, this.y);
+      }
+      update() {
+        this.y += this.speed;
+      }
+    }
+
+    class Shadow {
+      constructor(shape, x, isReal) {
+        this.shape = shape;
+        this.x = x;
+        this.y = 500;
+        this.isReal = isReal;
+      }
+      draw() {
+        ctx.fillStyle = this.isReal ? "gray" : "lightgray";
+        drawShape(this.shape, this.x, this.y);
+      }
+      isClicked(x, y) {
+        return y > this.y - 30 && y < this.y + 30 && x > this.x - 30 && x < this.x + 30;
+      }
+    }
+
+    function drawShape(shape, x, y) {
+      ctx.beginPath();
+      if (shape === "circle") {
+        ctx.arc(x, y, 20, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (shape === "square") {
+        ctx.fillRect(x - 20, y - 20, 40, 40);
+      } else if (shape === "triangle") {
+        ctx.moveTo(x, y - 20);
+        ctx.lineTo(x - 20, y + 20);
+        ctx.lineTo(x + 20, y + 20);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+
+    let object = null;
+    let shadows = [];
+
+    function spawn() {
+      const shape = shapes[Math.floor(Math.random() * shapes.length)];
+      object = new FallingObject(shape);
+
+      shadows = [];
+      const realX = Math.random() * 300 + 50;
+      shadows.push(new Shadow(shape, realX, true));
+
+      while (shadows.length < 3) {
+        const fakeShape = shapes[Math.floor(Math.random() * shapes.length)];
+        const fakeX = Math.random() * 300 + 50;
+        if (!shadows.some(s => Math.abs(s.x - fakeX) < 40)) {
+          shadows.push(new Shadow(fakeShape, fakeX, false));
+        }
+      }
+
+      shadows.sort(() => Math.random() - 0.5);
+    }
+
+    function update() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      object.update();
+      object.draw();
+      shadows.forEach(s => s.draw());
+
+      if (object.y > 600) {
+        lives--;
+        checkGameOver();
+        spawn();
+      }
+
+      document.getElementById("scoreboard").textContent = `Score: ${score} | Lives: ${lives}`;
+      requestAnimationFrame(update);
+    }
+
+    function checkGameOver() {
+      if (lives <= 0) {
+        alert("Game Over! Your score: " + score);
+        score = 0;
+        lives = 3;
+        spawn();
+      }
+    }
+
+    canvas.addEventListener("click", (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const clickX = e.clientX - rect.left;
+      const clickY = e.clientY - rect.top;
+
+      for (let s of shadows) {
+        if (s.isClicked(clickX, clickY)) {
+          if (s.isReal) {
+            score++;
+          } else {
+            lives--;
+            checkGameOver();
+          }
+          spawn();
+          break;
+        }
+      }
+    });
+
+    spawn();
+    update();
+  </script>
+</body>
+</html>
